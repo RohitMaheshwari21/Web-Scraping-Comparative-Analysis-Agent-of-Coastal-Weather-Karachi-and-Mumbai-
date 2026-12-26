@@ -145,3 +145,13 @@ nav{height:54px}
 #timeline .line{flex-wrap:wrap}
 input,select{font-size:16px}
 }
+
+.feature{margin-top:16px}
+.feature summary{font-weight:600;font-size:17px}
+.mapTools,#examples,#cityList{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+#cityMap{height:clamp(310px,48vh,540px);border-radius:16px;background:#dbe6eb}
+.cityPin span{display:block;border-radius:16px;text-align:center;color:white;border:2px solid white;box-shadow:0 2px 8px #162d4755;font:bold 14px/26px system-ui}
+#cityList button,#examples button{font-size:14px}
+#question{min-width:0;flex:1}
+#reply:not(:empty),#memoryResult:not(:empty),#scores:not(:empty){padding:16px;background:#e3f6f1;border-radius:12px}
+@media(max-width:520px){.views{display:grid;grid-template-columns:1fr 1fr}.views a{padding:10px}.mapTools select{max-width:100%}#cityList button{flex:1 0 42%;padding:6px}}

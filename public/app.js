@@ -156,6 +156,8 @@ function renderForecast() {
   if(!forecast) return;
   const {current:c, hourly:h, daily:d} = forecast;
   renderPlan();
+  renderGame();
+  renderMemory();
   byId('degrees').textContent = temp(c.temperature_2m);
   byId('condition').textContent = weather(c.weather_code,c.is_day)[1];
   byId('range').textContent = 'Feels like ' + temp(c.apparent_temperature) + '   ·   High ' +
@@ -199,17 +201,23 @@ function renderForecast() {
 async function refresh() {
   const id = ++requestId;
   const [latitude,longitude] = areas[place.value].slice(1,3);
-  const params = new URLSearchParams({latitude,longitude,timezone:'Asia/Karachi',
+  const params = new URLSearchParams({latitude,longitude,past_days:14,timezone:'Asia/Karachi',
     current:'temperature_2m,apparent_temperature,weather_code,is_day,cloud_cover,wind_speed_10m,relative_humidity_2m',
     hourly:'cloud_cover,apparent_temperature,precipitation,temperature_2m,weather_code,is_day,precipitation_probability,wind_speed_10m',
     daily:'temperature_2m_min,temperature_2m_max,weather_code,precipitation_probability_max,uv_index_max,sunrise,sunset'});
   byId('fresh').textContent='Updating…';
-  const key = 'weather-v3-'+latitude+'-'+longitude;
+  const key = 'weather-v4-'+latitude+'-'+longitude;
   try {
     const response = await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:AbortSignal.timeout(12000)});
     if(!response.ok) throw Error();
     const data = await response.json();
     if(id!==requestId) return;
+    data.history={};
+    for(const [key,values] of Object.entries(data.daily)){
+      data.history[key]=values.slice(0,14);
+      data.daily[key]=values.slice(14);
+    }
+    for(const [key,values] of Object.entries(data.hourly)) data.hourly[key]=values.slice(14*24);
     forecast=data;
     byId('fresh').textContent='Updated '+time(data.current.time)+' PKT · Refreshes every 15 min';
     try {localStorage.setItem(key,JSON.stringify(data));} catch {}
@@ -313,6 +321,10 @@ byId('units').onclick=()=>{
   renderForecast();
 };
 function changeArea(){
+  for(const id of ['reply','guessState','scores','profile','memoryResult','gameTitle']) byId(id).textContent='';
+  byId('memory').replaceChildren();
+  byId('guessForm').hidden=true;
+  byId('guess').value='';
   drawPins();
   byId('clock').hidden=false;
   updateHeading();
@@ -448,7 +460,15 @@ async function loadFieldNotes(){
 origin.onchange=renderExperiments;
 departure.onchange=renderExperiments;
 byId('reloadLab').onclick=loadFieldNotes;
-setInterval(loadFieldNotes,900000);
+let pairLoadedAt=0;
+function loadPairIfNeeded(){
+  if(!byId('areaView').hidden && Date.now()-pairLoadedAt>=900000){
+    pairLoadedAt=Date.now();
+    loadFieldNotes();
+    compare();
+  }
+}
+setInterval(loadPairIfNeeded,900000);
 
 const other=byId('other');
 const query=byId('query');
@@ -478,8 +498,8 @@ function updatePair(){
   byId('legend').textContent='🟢 '+first+'　 🟠 '+second;
   byId('leftHead').textContent=first;
   byId('rightHead').textContent=second;
-  loadFieldNotes();
-  compare();
+  pairLoadedAt=0;
+  loadPairIfNeeded();
 }
 let locationRequest=0;
 function chooseArea(index,message){
@@ -678,15 +698,17 @@ function updateHeading(){
 }
 function setView(){
   const hash=location.hash.slice(1);
-  const view=['lab','compare'].includes(hash)?'compare':hash==='daily'?'daily':'today';
+  const view=hash==='explore'?'explore':['lab','compare'].includes(hash)?'compare':hash==='daily'?'daily':'today';
   byId('today').hidden=view!=='today';
   byId('daily').hidden=view!=='daily';
+  byId('explore').hidden=view!=='explore';
+  if(view==='explore') showCity();
   byId('areaView').hidden=view!=='compare';
   for(const link of document.querySelectorAll('.views a')){
     if(link.hash==='#'+view) link.setAttribute('aria-current','page');
     else link.removeAttribute('aria-current');
   }
-  if(view==='compare') draw();
+  if(view==='compare'){loadPairIfNeeded();draw();}
   window.scrollTo(0,0);
 }
 for(const link of document.querySelectorAll('.views a')){
@@ -698,6 +720,178 @@ for(const link of document.querySelectorAll('.views a')){
   });
 }
 window.addEventListener('hashchange',setView);
+// The city view uses one multi-location request only when opened.
+const cityNames=['Clifton','Korangi','Saddar','Gulshan-e-Iqbal','North Nazimabad',
+  'Bahria Town Karachi','Malir','Baldia Town','Surjani Town','Port Qasim','Hawksbay','Landhi'];
+const cityIds=cityNames.map(name=>areas.findIndex(row=>row[0]===name)).filter(id=>id>=0);
+let cityData,cityMap,markers,cityLoaded=0;
+function openCity(index){
+  chooseArea(String(index),'Selected '+areas[index][0]);
+  location.hash='today';
+}
+function drawCity(){
+  if(!cityData) return;
+  const metric=byId('layer').value;
+  const rain=metric==='precipitation_probability';
+  const hour=Number(byId('mapTime').value);
+  const points=cityData.map((data,i)=>({id:cityIds[i],value:data.hourly[metric][hour]}))
+    .filter(point=>Number.isFinite(point.value)).sort((a,b)=>a.value-b.value);
+  markers?.clearLayers();
+  byId('mapInfo').textContent=points.length+' areas · '+byId('mapTime').selectedOptions[0].text+
+    ' PKT · '+(rain?'Darker blue means higher rain chance.':'Orange indicates warmer areas, teal cooler ones.');
+  byId('cityList').replaceChildren(...points.map(({id,value})=>{
+    const [name,lat,lon]=areas[id];
+    const label=rain?value+'%':temp(value);
+    const button=document.createElement('button');
+    button.textContent=name+' · '+label;
+    button.onclick=()=>openCity(id);
+    if(markers){
+      const min=points[0].value,max=points.at(-1).value;
+      const fraction=max===min?0.5:(value-min)/(max-min);
+      const color=rain?'hsl(211 80% '+(48-value*.23)+'%)':
+        fraction<.33?'#087269':fraction>.66?'#b5471b':'#425474';
+      const icon=L.divIcon({className:'cityPin',iconSize:[50,30],
+        html:'<span style="background:'+color+'">'+label+'</span>'});
+      L.marker([lat,lon],{icon,title:name,alt:name+' '+label})
+        .bindTooltip(name).on('click',button.onclick).addTo(markers);
+    }
+    return button;
+  }));
+}
+async function showCity(){
+  if(cityMap) requestAnimationFrame(()=>cityMap.invalidateSize());
+  if(cityData && Date.now()-cityLoaded<900000){drawCity();return;}
+  const retry=byId('retryMap');
+  if(retry.disabled) return;
+  retry.disabled=true;
+  byId('mapInfo').textContent='Loading hourly forecasts…';
+  try{
+    const params=new URLSearchParams({latitude:cityIds.map(i=>areas[i][1]).join(','),
+      longitude:cityIds.map(i=>areas[i][2]).join(','),timezone:'Asia/Karachi',
+      forecast_hours:24,hourly:'temperature_2m,apparent_temperature,precipitation_probability'});
+    const response=await fetch('https://api.open-meteo.com/v1/forecast?'+params,{signal:AbortSignal.timeout(14000)});
+    if(!response.ok) throw Error();
+    const records=await response.json();
+    if(records.length!==cityIds.length || !records.every(r=>r.hourly?.time?.length)) throw Error();
+    cityData=records;
+    cityLoaded=Date.now();
+    byId('mapTime').replaceChildren(...records[0].hourly.time.map((stamp,i)=>
+      new Option(dayName(stamp.slice(0,10))+' '+time(stamp),i)));
+    if(window.L && !cityMap){
+      cityMap=L.map('cityMap',{scrollWheelZoom:false}).fitBounds(cityIds.map(i=>areas[i].slice(1,3)),{padding:[32,32]});
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
+        attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+      }).addTo(cityMap);
+      markers=L.layerGroup().addTo(cityMap);
+    }
+    byId('cityMap').hidden=!cityMap;
+    drawCity();
+  }catch{
+    byId('mapInfo').textContent=cityData?'Update unavailable. Showing the previous forecast.':'City data unavailable. Please try Refresh.';
+  }finally{retry.disabled=false;}
+}
+byId('retryMap').onclick=()=>{cityLoaded=0;showCity();};
+byId('mapTime').onchange=drawCity;
+byId('layer').onchange=drawCity;
+
+// Roman Urdu answers are calculated locally from the selected area's forecast.
+function answerQuestion(question){
+  const result=byId('reply');
+  if(!forecast){result.textContent='Forecast abhi available nahi hai.';return;}
+  const text=question.toLowerCase();
+  const tomorrow=/\b(kal|tomorrow)\b/.test(text);
+  const evening=/shaam|sham|evening/.test(text);
+  const morning=/subah|subha|morning/.test(text);
+  const start=(tomorrow?24:0)+(evening?17:morning?6:0);
+  const end=(tomorrow?24:0)+(evening?22:morning?12:24);
+  const first=tomorrow?start:Math.max(baseHour(),start);
+  const h=forecast.hourly;
+  const hours=[];
+  for(let i=first;i<end;i++){
+    const chance=h.precipitation_probability[i], heat=h.apparent_temperature[i], wind=h.wind_speed_10m[i];
+    if([chance,heat,wind].every(Number.isFinite)) hours.push({chance,heat,wind,stamp:h.time[i]});
+  }
+  if(!hours.length){result.textContent='Is waqt ke liye data nahi hai. Kal ka poochhein.';return;}
+  let field,format;
+  if(/bike|ride|walk|nikl|nikal/.test(text)){
+    hours.sort((a,b)=>a.chance-b.chance||a.heat-b.heat);
+    const best=hours[0];
+    result.textContent=names()[0]+' · '+best.stamp.replace('T',' ')+' PKT par baarish ka imkaan sab se kam hai ('+
+      best.chance+'%). Garmi '+temp(best.heat)+' mehsoos hogi. Barabar chance ho to thanda waqt chuna hai.';
+    return;
+  }
+  if(/barish|baarish|rain|barsat/.test(text)){field='chance';format=v=>'baarish ka imkaan '+v+'%';}
+  else if(/hawa|wind/.test(text)){field='wind';format=v=>'hawa ki raftaar '+v+' km/h';}
+  else if(/gar[ma]|garmi|heat|temp|tapish/.test(text)){field='heat';format=v=>'mehsoos hone wala darja hararat '+temp(v);}
+  else {result.textContent='Baarish, garmi, hawa ya bike ride ka poochhein. Neeche misaalein hain.';return;}
+  const peak=hours.reduce((a,b)=>a[field]>=b[field]?a:b);
+  result.textContent=names()[0]+' · '+peak.stamp.slice(0,10)+' · '+time(hours[0].stamp)+' se '+time(hours.at(-1).stamp)+
+    ' PKT ke darmiyan sab se zyada '+format(peak[field])+' ('+time(peak.stamp)+').';
+}
+byId('askLocal').onsubmit=e=>{e.preventDefault();answerQuestion(byId('question').value);};
+for(const button of byId('examples').children) button.onclick=()=>{
+  byId('question').value=button.textContent;
+  answerQuestion(button.textContent);
+};
+
+// A guess is locked per place and date on this device. Grade against modeled daily highs.
+function renderGame(){
+  if(!forecast) return;
+  if(forecast.daily.time[0]!==localNow().slice(0,10)){
+    byId('guessForm').hidden=true;
+    byId('guessState').textContent='Refresh the forecast before guessing.';
+    return;
+  }
+  const date=forecast.daily.time[1];
+  const key='coastGuess:'+place.value+':';
+  const guess=localStorage.getItem(key+date);
+  byId('gameTitle').textContent='Guess the high in '+names()[0]+' for '+date+' (°C)';
+  byId('guessForm').hidden=guess!==null;
+  byId('guessState').textContent=guess===null?'One guess per day and area on this device.':'Your guess is locked at '+guess+'°C. Return after '+date+' for the result.';
+  const results=[];
+  for(let i=0;i<forecast.history.time.length;i++){
+    const past=forecast.history.time[i];
+    if(past>=localNow().slice(0,10)) continue;
+    const savedGuess=localStorage.getItem(key+past);
+    const high=forecast.history.temperature_2m_max[i];
+    if(savedGuess!==null && Number.isFinite(high)){
+      results.push(past+' · You guessed '+savedGuess+'°C · Model high '+high+'°C · Off by '+Math.abs(high-Number(savedGuess)).toFixed(1)+'°C');
+    }
+  }
+  byId('scores').textContent=results.join(' / ');
+}
+byId('guessForm').onsubmit=e=>{
+  e.preventDefault();
+  if(!forecast || forecast.daily.time[0]!==localNow().slice(0,10)) return;
+  const key='coastGuess:'+place.value+':'+forecast.daily.time[1];
+  if(localStorage.getItem(key)===null) localStorage.setItem(key,byId('guess').value);
+  renderGame();
+};
+
+function renderMemory(){
+  const history=forecast.history;
+  const highs=history.temperature_2m_max.filter(Number.isFinite);
+  const lows=history.temperature_2m_min.filter(Number.isFinite);
+  const average=values=>temp(values.reduce((total,value)=>total+value,0)/values.length);
+  byId('profile').textContent=highs.length && lows.length ?
+    names()[0]+' · Average daily high '+average(highs)+' · Average low '+average(lows)+
+    ' · Hottest day '+history.time[history.temperature_2m_max.indexOf(Math.max(...highs))] :
+    'Incomplete weather history.';
+  const menu=byId('memory');
+  const previous=menu.value;
+  menu.replaceChildren(...history.time.map(date=>new Option(date,date)).reverse());
+  if(history.time.includes(previous)) menu.value=previous;
+  menu.onchange=()=>{
+    const i=history.time.indexOf(menu.value);
+    const low=history.temperature_2m_min[i], high=history.temperature_2m_max[i];
+    byId('memoryResult').textContent=Number.isFinite(low)&&Number.isFinite(high)?
+      'Modeled low '+temp(low)+' · High '+temp(high)+' · '+weather(history.weather_code[i])[1]:
+      'Incomplete data for this date.';
+  };
+  menu.onchange();
+}
+
 setView();
 changeArea();
+
 
