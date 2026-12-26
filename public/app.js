@@ -14,7 +14,7 @@ form.elements.date.value = today;
 const formatValue = value => Number.isFinite(value) ? value : '—';
 
 function draw() {
-  if (!comparison || results.hidden) return;
+  if (!comparison || results.hidden || !canvas.clientWidth) return;
   const { rows, metric } = comparison;
   const difference = showGap.checked;
   const unit = difference && metric.unit === '%' ? 'percentage points' : metric.unit;
@@ -152,7 +152,7 @@ function weather(code, day = true) {
 }
 
 function renderForecast() {
-  byId('units').textContent = fahrenheit ? '°F → °C' : '°C → °F';
+  byId('units').textContent = fahrenheit ? 'Use °C' : 'Use °F';
   if(!forecast) return;
   const {current:c, hourly:h, daily:d} = forecast;
   renderPlan();
@@ -171,7 +171,7 @@ function renderForecast() {
     button.innerHTML = (index ? dayName(date) : 'Today')+'<span>'+weather(d.weather_code[index])[0]+
       '</span><small>'+d.precipitation_probability_max[index]+'%</small><b>'+
       temp(d.temperature_2m_min[index])+' / '+temp(d.temperature_2m_max[index])+'</b>';
-    button.onclick = () => {selected=index; renderForecast();};
+    button.onclick = () => {selected=index; renderForecast(); if(innerWidth<=760) byId('forecast').scrollIntoView();};
     return button;
   }));
   const first = selected ? selected*24 : Number(c.time.slice(11,13));
@@ -314,6 +314,8 @@ byId('units').onclick=()=>{
 };
 function changeArea(){
   drawPins();
+  byId('clock').hidden=false;
+  updateHeading();
   travel.value=0;
   byId("timeline").hidden=true;
   byId("pick").hidden=true;
@@ -524,7 +526,7 @@ query.oninput=()=>{
 byId('finder').onsubmit=event=>{
   event.preventDefault();
   const key=normalize(query.value);
-  if(!key) return locate();
+  if(!key){query.focus();locationStatus.textContent='Enter an area or choose Use my location.';return;}
   const matches=suggestions();
   const exact=matches.find(row=>row.keys.includes(key));
   if(exact||matches.length===1){
@@ -534,7 +536,7 @@ byId('finder').onsubmit=event=>{
     locationStatus.textContent='Several areas match. Choose a suggestion or use Locate me.';
   }else locate();
 };
-locationStatus.textContent=areas.length+' Karachi-area places · Unlisted searches use your device location with permission.';
+locationStatus.textContent='Showing '+areas[place.value][0]+'. Search above to change area. If there’s no match, we’ll try your device location.';
 
 function renderPlan(){
   if(!forecast) return;
@@ -604,11 +606,11 @@ function showHour(){
   const current=preview || forecast.current;
   const day=forecast.daily;
   byId('timeline').hidden=false;
-  byId('previewTime').textContent=preview?'Forecast · '+dayName(preview.time.slice(0,10))+' '+time(preview.time)+' PKT':'Explore the next 24 hours';
+  byId('previewTime').textContent=preview?'Forecast · '+dayName(preview.time.slice(0,10))+' '+time(preview.time)+' PKT':'Slide to see later hours';
   byId('resetTime').disabled=!preview;
   byId('clock').hidden=!!preview;
   byId('degrees').textContent=temp(current.temperature_2m);
-  byId('condition').textContent=(preview?time(current.time)+' · ':'')+weather(current.weather_code,current.is_day)[1];
+  byId('condition').textContent=(preview?'Forecast · '+dayName(current.time.slice(0,10))+' '+time(current.time)+' · ':'')+weather(current.weather_code,current.is_day)[1];
   byId('range').textContent='Feels like '+temp(current.apparent_temperature)+(preview?
     ' · Rain '+current.precipitation_probability+'% · Wind '+current.wind_speed_10m+' km/h':
     ' · High '+temp(day.temperature_2m_max[0])+' · Low '+temp(day.temperature_2m_min[0]));
@@ -638,8 +640,8 @@ function pickWindow(){
   const label=byId('activity').querySelector('[data-mode="'+mode+'"]').textContent;
   byId('slot').textContent=label+' · '+dayName(h.time[index].slice(0,10))+' '+time(h.time[index])+' – '+time(h.time[index+duration])+' PKT';
   byId('why').textContent=mode==='laundry'?
-    'Three daylight hours with the lowest peak rain chance ('+rain+'%). Earliest tie wins.':
-    'Lowest forecast rain chance ('+rain+'%)'+(mode==='walk'?' for 5–10 pm':'')+
+    'Three daylight hours with the lowest chance of rain ('+rain+'%). If times tie, we show the earliest.':
+    'Lowest chance of rain ('+rain+'%)'+(mode==='walk'?' for 5–10 pm':'')+
     ', then lowest feels-like temperature ('+temp(heat)+').';
   byId('share').textContent='Copy plan';
 }
@@ -655,7 +657,7 @@ for(const button of byId('activity').children){
 byId('previewSlot').onclick=()=>{
   travel.value=recommended.offset;
   showHour();
-  byId('sky').scrollIntoView({block:'center'});
+  location.hash='today';
 };
 byId('share').onclick=async()=>{
   const message=[names()[0]+', Karachi',byId('slot').textContent,byId('why').textContent,
@@ -665,5 +667,37 @@ byId('share').onclick=async()=>{
     byId('share').textContent='Copied ✓';
   }catch{window.prompt('Copy this plan',message);}
 };
-if(saved.length) place.value=saved[0];
+if(saved.length) {
+  place.value=saved[0];
+  locationStatus.textContent='Saved area · '+areas[place.value][0];
+}
+function updateHeading(){
+  const area=areas[place.value][0];
+  byId('compareHeading').textContent=area;
+  byId('daily').querySelector('h2').textContent='Plan your day in '+area;
+}
+function setView(){
+  const hash=location.hash.slice(1);
+  const view=['lab','compare'].includes(hash)?'compare':hash==='daily'?'daily':'today';
+  byId('today').hidden=view!=='today';
+  byId('daily').hidden=view!=='daily';
+  byId('areaView').hidden=view!=='compare';
+  for(const link of document.querySelectorAll('.views a')){
+    if(link.hash==='#'+view) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+  if(view==='compare') draw();
+  window.scrollTo(0,0);
+}
+for(const link of document.querySelectorAll('.views a')){
+  link.addEventListener('click',event=>{
+    if(link.hash===location.hash){
+      event.preventDefault();
+      setView();
+    }
+  });
+}
+window.addEventListener('hashchange',setView);
+setView();
 changeArea();
+
