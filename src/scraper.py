@@ -80,8 +80,6 @@ def scrape_future_14(city, country, output_file):
 
 # Script Execution
 
-scrape_future_14("karachi", "pakistan", "karachi_future_14.csv")
-scrape_future_14("mumbai", "india", "mumbai_future_14.csv")
-
-scrape_past_14("karachi", "pakistan", "karachi_past_14.csv")
-scrape_past_14("mumbai", "india", "mumbai_past_14.csv")
+if __name__ == "__main__":
+    scrape_future_14("karachi", "pakistan", "karachi_future_14.csv")
+    scrape_past_14("karachi", "pakistan", "karachi_past_14.csv")

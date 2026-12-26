@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Karachi • Coastline Weather</title><link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script></head>
+<body><main>
+<nav><strong><i>≋</i> Coastline</strong><a href="#lab">Field notes</a><a href="#forecast">Forecast</a><a href="#compare">Compare</a><button id="units">°C / °F</button></nav>
+<form id="finder"><input id="query" list="suggestions" placeholder="Search area, block or landmark" aria-label="Search Karachi" autocomplete="off"><datalist id="suggestions"></datalist><button>Find area</button><button type="button" id="gps">◎ Locate me</button></form>
+<small id="locationStatus" role="status"></small><div id="pins"></div><header><canvas id="sky" aria-hidden="true"></canvas>
+<div class="hero"><select id="place" aria-label="Karachi location"><option>Clifton, Karachi</option><option>Gulshan-e-Iqbal, Karachi</option></select>
+<div id="clock"></div><div id="degrees">—°</div><b id="condition">Fetching forecast…</b><p id="range"></p></div>
+<button id="motion" aria-label="Toggle animation">Ⅱ</button></header>
+<section id="timeline" hidden>
+<div class="line"><strong id="previewTime"></strong><button id="resetTime">Back to now</button></div>
+<input type="range" id="travel" min="0" max="23" value="0" aria-label="Preview the next 24 hours">
+<div class="ticks"><span>Now</span><span>+6h</span><span>+12h</span><span>+18h</span><span>+23h</span></div>
+</section>
+<div class="line"><span id="fresh" role="status"></span><button id="refresh">↻ Refresh</button></div>
+<div id="metrics"></div>
+<section id="daily" class="panel"><h2>Karachi day planner</h2>
+<div id="activity"><button data-mode="ride">Bike ride</button><button data-mode="walk">Evening walk</button><button data-mode="laundry">Laundry</button></div>
+<article id="pick"><strong id="slot"></strong><p id="why"></p><button id="previewSlot">Preview hour</button> <button id="share">Copy plan</button></article>
+<div id="plans"></div>
+<label>Planned power cut starts <select id="outage"></select></label>
+<p id="heat"></p><small>Hourly model estimates. Power cut times are entered by you. Rain totals do not indicate road closures or flooding.</small></section>
+<section class="panel" id="lab">
+<label>Compare with <select id="other"></select></label>
+<div class="line"><h2>Karachi field notes</h2><button id="reloadLab">↻ Update</button></div>
+<p id="labStatus" role="status">Matching hourly models for both sides of the city…</p>
+<div id="experiments" hidden>
+<h3>When does the cooler side switch?</h3>
+<div id="strip"></div>
+<div class="line"><small id="leftKey"></small><small id="rightKey"></small></div>
+<p id="crossings"></p>
+<div class="grid">
+<article><h3>What if I left later?</h3>
+<label>Start in <select id="origin"><option>Clifton</option><option>Gulshan</option></select></label>
+<label>Departure <select id="departure"></select></label>
+<p id="shift"></p></article>
+<article><h3>Today’s weather twin</h3>
+<p id="twin"></p>
+<details><summary>How are hours matched?</summary>For the selected starting location, we compare the current modeled hour with the previous 14 days. We add one point per 1°C of feels-like difference, 5 percentage points of humidity and 5 km/h of wind. The smallest total wins.</details></article>
+</div></div></section>
+<div class="grid" id="forecast"><div class="panel"><div class="line"><h2>Hourly outlook</h2><select id="measure" aria-label="Hourly measure"><option>Temperature</option><option>Rain chance</option><option>Wind</option></select></div>
+<div id="hourly"></div><h2>Sun & daylight</h2><div id="sun"></div></div>
+<div class="panel"><h2>7-day forecast</h2><div id="days"></div></div></div>
+<section id="compare" class="panel">
+<h2>Area comparison</h2><p id="pair"></p>
+<form id="filters"><label>Date<input type="date" name="date" required></label>
+<label>Measure<select name="metric"><option value="temperature_2m">Temperature</option><option value="relative_humidity_2m">Relative humidity</option><option value="wind_speed_10m">Wind speed</option></select></label>
+<button>Compare locations</button></form>
+<p id="status" role="status"></p>
+<section id="results" hidden><h3 id="chart-title"></h3>
+<label><input type="checkbox" id="show-gap"> Show hourly difference</label>
+<p id="legend">🟢 Clifton　 🟠 Gulshan-e-Iqbal</p>
+<canvas id="chart" role="img" aria-labelledby="chart-title"></canvas>
+<p id="evidence"></p>
+<details><summary>Hourly data</summary><table><thead><tr><th>Time</th><th id="leftHead"></th><th id="rightHead"></th><th>Gap</th></tr></thead><tbody id="hours"></tbody></table></details>
+<button id="explain">✦ Explain this comparison</button><p id="answer" aria-live="polite"></p></section></section>
+<footer>Area points © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors · ODbL</a> · Karachi time (PKT) · Weather model estimates by <a href="https://open-meteo.com/">Open-Meteo</a></footer>
+</main></body></html>
+
