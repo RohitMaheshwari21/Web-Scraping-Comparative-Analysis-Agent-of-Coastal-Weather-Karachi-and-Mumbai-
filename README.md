@@ -19,12 +19,10 @@ Import the Git repository, select the karachi-observatory branch, and use the re
 
 | Environment variable | Purpose |
 | --- | --- |
-| `COASTLINE_GEMINI_API_KEY` | Primary Gemini credential |
-| `COASTLINE_GROQ_API_KEY` | Backup Groq credential |
+| `COASTLINE_GEMINI_API_KEY` | Project-specific Gemini credential |
 | `GEMINI_MODEL` | Optional model override |
-| `GROQ_MODEL` | Optional model override |
 
-The chart and calculated evidence work without model credentials. The AI explanation runs on demand. If a provider is unavailable, the app tries the next provider and finally displays the built-in evidence.
+The chart and calculated evidence work without model credentials. The AI explanation runs on demand. If Gemini is unavailable or its quota is exhausted, the app displays the built-in analysis.
 
 ## Data
 
