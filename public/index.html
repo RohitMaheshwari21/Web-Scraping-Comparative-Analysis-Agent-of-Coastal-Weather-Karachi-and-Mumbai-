@@ -1,12 +1,12 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Karachi • Coastline Weather</title><link rel="stylesheet" href="/style.css">
+<title>Karachi Ki Hawa | Local Weather &amp; Forecasts</title><link rel="stylesheet" href="/style.css">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script type="module" src="/app.js"></script></head>
 <body><main>
-<nav><strong><i>≋</i> Coastline</strong><button id="units" aria-label="Switch temperature units">°C / °F</button></nav>
+<nav><strong><i aria-hidden="true">≋</i> Karachi Ki Hawa</strong><button id="units" aria-label="Switch temperature units">°C / °F</button></nav>
 <form id="finder"><input id="query" list="suggestions" placeholder="Enter your Karachi area" aria-label="Search Karachi" autocomplete="off"><datalist id="suggestions"></datalist><button>Find area</button><button type="button" id="gps">Use my location</button></form>
 <small id="locationStatus" role="status"></small><div id="pins"></div><div class="views" aria-label="Weather views">
 <a href="#today">Today & week</a><a href="#daily">Plan my day</a><a href="#explore">City map</a><a href="#compare">Compare areas</a>
@@ -85,4 +85,5 @@
   <p><strong>© 2026 Rohit Maheshwari</strong></p>
 </footer>
 </main></body></html>
+
 

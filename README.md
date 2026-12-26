@@ -1,4 +1,4 @@
-# Karachi Coastal Weather Observatory
+# Karachi Ki Hawa
 
 Compare modeled hourly temperature, humidity, and wind across Karachi neighborhoods. The dashboard shows both series, the signed hourly difference (second area minus first area), and the number of matched hours. Times are displayed in Karachi local time.
 
@@ -39,3 +39,4 @@ The original notebook, report, and CSVs remain as assignment materials. The stan
 - Compare areas loads the two-location analysis when opened. Only the optional explanation uses model credentials.
 
 Use the free Open-Meteo endpoint for non-commercial use within its quotas. Review https://open-meteo.com/en/pricing and https://operations.osmfoundation.org/policies/tiles/ before scaling. Place data includes © OpenStreetMap contributors, ODbL 1.0.
+

@@ -681,7 +681,7 @@ byId('previewSlot').onclick=()=>{
 };
 byId('share').onclick=async()=>{
   const message=[names()[0]+', Karachi',byId('slot').textContent,byId('why').textContent,
-    'Forecast via Coastline · Open-Meteo'].join('\n');
+    'Forecast via Karachi Ki Hawa · Open-Meteo'].join('\n');
   try{
     await navigator.clipboard.writeText(message);
     byId('share').textContent='Copied ✓';
@@ -893,5 +893,6 @@ function renderMemory(){
 
 setView();
 changeArea();
+
 
 
